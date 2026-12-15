@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HeartPredict — Heart Disease Prediction</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="/static/emblem.png" alt="HeartPredict logo" class="brand-emblem" />
+        <div>
+          <h1><span class="brand-navy">Heart</span><span class="brand-red">Predict</span></h1>
+          <!-- <p>K-Nearest Neighbors (KNN) Classification · Based on ML-2-Heart.ipynb</p> -->
+          <p class="brand-sub">Heart Disease Prediction</p>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Navigation">
+        <button type="button" class="tab-btn active" data-tab="predict">Predict</button>
+        <button type="button" class="tab-btn" data-tab="overview">Model Insights</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: PREDICT -->
+    <section id="tab-predict" class="tab-panel active">
+      <div class="predict-layout">
+        <!-- Input Form -->
+        <form id="predictForm" class="card">
+          <h2 class="card-title">Patient Clinical Details</h2>
+          <p class="card-subtitle">Enter the patient's clinical parameters below to assess heart disease risk.</p>
+
+          <div class="section-heading">Basic Info &amp; Vitals</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="Age">Age (years)</label>
+              <input id="Age" name="Age" type="number" min="18" max="100" value="40" required />
+              <span class="field-help">Valid range: 28 – 77 years</span>
+            </div>
+
+            <div class="field">
+              <label for="Sex">Sex</label>
+              <select id="Sex" name="Sex">
+                <option value="M" selected>Male (M)</option>
+                <option value="F">Female (F)</option>
+              </select>
+              <span class="field-help">Biological sex</span>
+            </div>
+
+            <div class="field">
+              <label for="RestingBP">Resting Blood Pressure (mm Hg)</label>
+              <input id="RestingBP" name="RestingBP" type="number" min="0" max="260" value="140" required />
+              <span class="field-help">Measured at admission</span>
+            </div>
+
+            <div class="field">
+              <label for="Cholesterol">Serum Cholesterol (mg/dl)</label>
+              <input id="Cholesterol" name="Cholesterol" type="number" min="0" max="700" value="289" required />
+              <span class="field-help">Leave 0 if unknown (auto-adjusted)</span>
+            </div>
+
+            <div class="field">
+              <label for="FastingBS">Fasting Blood Sugar</label>
+              <select id="FastingBS" name="FastingBS">
+                <option value="0" selected>Normal (≤ 120 mg/dl)</option>
+                <option value="1">Elevated (&gt; 120 mg/dl)</option>
+              </select>
+              <span class="field-help">Fasting glucose threshold</span>
+            </div>
+
+            <div class="field">
+              <label for="MaxHR">Maximum Heart Rate (bpm)</label>
+              <input id="MaxHR" name="MaxHR" type="number" min="40" max="230" value="172" required />
+              <span class="field-help">Peak heart rate achieved</span>
+            </div>
+          </div>
+
+          <div class="section-heading">Chest Pain &amp; ECG Measurements</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="ChestPainType">Chest Pain Type</label>
+              <select id="ChestPainType" name="ChestPainType">
+                <option value="ATA" selected>ATA — Atypical Angina</option>
+                <option value="NAP">NAP — Non-Anginal Pain</option>
+                <option value="ASY">ASY — Asymptomatic</option>
+                <option value="TA">TA — Typical Angina</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="RestingECG">Resting ECG</label>
+              <select id="RestingECG" name="RestingECG">
+                <option value="Normal" selected>Normal</option>
+                <option value="ST">ST — ST-T Wave Abnormality</option>
+                <option value="LVH">LVH — Left Ventricular Hypertrophy</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ExerciseAngina">Exercise-Induced Angina</label>
+              <select id="ExerciseAngina" name="ExerciseAngina">
+                <option value="N" selected>No</option>
+                <option value="Y">Yes</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="Oldpeak">Oldpeak (ST Depression)</label>
+              <input id="Oldpeak" name="Oldpeak" type="number" min="-3.0" max="8.0" step="0.1" value="0.0" required />
+              <span class="field-help">Exercise ST depression relative to rest</span>
+            </div>
+
+            <div class="field">
+              <label for="ST_Slope">ST Slope</label>
+              <select id="ST_Slope" name="ST_Slope">
+                <option value="Up" selected>Up — Upsloping</option>
+                <option value="Flat">Flat — Flat</option>
+                <option value="Down">Down — Downsloping</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-submit" id="submitBtn">Predict Heart Disease</button>
+            <button type="button" class="btn-reset" id="resetBtn">Reset</button>
+          </div>
+        </form>
+
+        <!-- Result Panel -->
+        <aside class="card result-sticky" aria-live="polite">
+          <h2 class="card-title">Prediction Result</h2>
+          <!-- <p class="card-subtitle">Output from your trained KNN_heart.pkl model</p> -->
+          <p class="card-subtitle">Cardiovascular risk evaluation summary</p>
+
+          <div id="resultEmpty" class="result-empty">
+            Fill in the patient parameters and click <strong>Predict Heart Disease</strong> to view the assessment.
+          </div>
+
+          <div id="resultBody" style="display: none;">
+            <div id="resultBanner" class="result-banner safe">
+              <div class="result-tag" id="resultClassTag">Class 0</div>
+              <div class="result-title" id="resultTitle">No Heart Disease</div>
+            </div>
+
+            <div class="prob-box">
+              <div class="prob-header">
+                <span>Estimated Risk Probability</span>
+                <span id="probValue">0%</span>
+              </div>
+              <div class="prob-track">
+                <div id="probFill" class="prob-fill safe"></div>
+              </div>
+            </div>
+
+            <div id="imputeNote" class="note-box" style="display: none;"></div>
+
+            <div class="summary-list">
+              <h3>Patient Summary</h3>
+              <div id="inputSummary" class="summary-grid"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODEL INSIGHTS -->
+    <section id="tab-overview" class="tab-panel">
+      <div class="stats-row" id="statsRow"></div>
+
+      <div class="overview-grid">
+        <div class="card">
+          <h2 class="card-title">Model Evaluation Comparison</h2>
+          <p class="card-subtitle">Performance comparison across the five trained classification algorithms.</p>
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Accuracy</th>
+                <th>F1 Score</th>
+              </tr>
+            </thead>
+            <tbody id="benchBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Data Processing Workflow</h2>
+          <p class="card-subtitle">Key stages used to prepare clinical records for prediction.</p>
+          <ul class="steps-list">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <strong>Dataset Inspection</strong>
+                918 patient records across 12 clinical attributes with zero missing or duplicate entries.
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <strong>Data Cleaning</strong>
+                Replaced 172 zero cholesterol readings with the cohort non-zero average (244.64 mg/dl) and cleaned resting blood pressure entries.
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <strong>Feature Encoding</strong>
+                Converted categorical clinical attributes into 16 numeric model features.
+              </div>
+            </li>
+            <li>
+              <span class="step-num">4</span>
+              <div>
+                <strong>Standardization &amp; Classification</strong>
+                Normalized numeric scales and selected K-Nearest Neighbors (86.41% accuracy, 88.79% F1 score).
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      <!-- Built for educational demonstration from ML-2-Heart.ipynb · -->
+      For informational and educational use only · Not a substitute for professional medical diagnosis.
+    </p>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
