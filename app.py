@@ -1,25 +1,23 @@
 import os
-
-os.environ.setdefault("LOKY_MAX_CPU_COUNT", "4")
-
 from pathlib import Path
 from typing import Literal
 import warnings
 
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", "4")
+warnings.filterwarnings("ignore", category=UserWarning)
+
 import joblib
-import pandas as pd
+import numpy as np
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-warnings.filterwarnings("ignore", category=UserWarning)
-
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
-# Exact Cell 31 StandardScaler parameters derived from ML-2-Heart.ipynb outputs
+# Cell 31 StandardScaler parameters derived from ML-2-Heart.ipynb
 CELL31_STATS: dict[str, tuple[float, float]] = {
     "Age": (53.510898, 9.427480),
     "RestingBP": (132.396509, 18.504075),
@@ -31,7 +29,7 @@ CELL31_STATS: dict[str, tuple[float, float]] = {
 CHOLESTEROL_NONZERO_MEAN = 244.6353887399464
 RESTING_BP_NONZERO_MEAN = 132.540894
 
-# Exact model comparison results from Cell 42 of ML-2-Heart.ipynb
+# Model comparison results from Cell 42 of ML-2-Heart.ipynb
 NOTEBOOK_BENCHMARKS = [
     {"model": "KNN", "accuracy": 0.8641, "f1_score": 0.8879, "selected": True},
     {"model": "Logistic Regression", "accuracy": 0.8478, "f1_score": 0.8692, "selected": False},
@@ -40,7 +38,7 @@ NOTEBOOK_BENCHMARKS = [
     {"model": "Decision Tree", "accuracy": 0.7772, "f1_score": 0.8240, "selected": False},
 ]
 
-# Exact dataset metrics from Cells 5-16 of ML-2-Heart.ipynb
+# Dataset summary from Cells 5-16 of ML-2-Heart.ipynb
 DATASET_SUMMARY = {
     "rows": 918,
     "original_columns": 12,
@@ -78,7 +76,7 @@ class PatientInput(BaseModel):
     ST_Slope: Literal["Up", "Flat", "Down"]
 
 
-def preprocess_patient(patient: PatientInput):
+def preprocess_patient(patient: PatientInput) -> tuple[np.ndarray, dict]:
     """Apply exact ML-2-Heart.ipynb cleaning, one-hot encoding, and scaling."""
     chol_imputed = patient.Cholesterol == 0
     bp_imputed = patient.RestingBP == 0
@@ -110,8 +108,8 @@ def preprocess_patient(patient: PatientInput):
     if slope_col in feat:
         feat[slope_col] = 1.0
 
-    df_feat = pd.DataFrame([feat])[columns]
-    x_scaled = scaler.transform(df_feat)
+    x_raw = np.array([[feat[c] for c in columns]], dtype=np.float64)
+    x_scaled = scaler.transform(x_raw)
 
     meta = {
         "cholesterol_imputed": chol_imputed,
@@ -122,12 +120,12 @@ def preprocess_patient(patient: PatientInput):
     return x_scaled, meta
 
 
-app = FastAPI(title="Heart Disease Prediction — KNN Model", version="1.0.0")
+app = FastAPI(title="HeartPredict — Heart Disease Prediction API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["*"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -135,18 +133,27 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
-@app.get("/")
-def serve_index():
+@app.get("/", include_in_schema=False)
+def serve_index() -> FileResponse:
+    """Serve the single-page frontend application."""
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon() -> FileResponse:
+    """Serve the application favicon to prevent 404 requests."""
+    return FileResponse(STATIC_DIR / "favicon.png")
+
+
 @app.get("/health")
-def health():
+def health() -> dict:
+    """Return service health and loaded model metadata."""
     return {"status": "ok", "model": "KNN", "features": len(columns)}
 
 
 @app.get("/api/metadata")
-def get_metadata():
+def get_metadata() -> dict:
+    """Return notebook model benchmarks and dataset summary."""
     return {
         "model_name": "KNeighborsClassifier (k=5)",
         "features": columns,
@@ -156,7 +163,8 @@ def get_metadata():
 
 
 @app.post("/api/predict")
-def predict(patient: PatientInput):
+def predict(patient: PatientInput) -> dict:
+    """Predict heart disease risk for a single patient record."""
     x_scaled, meta = preprocess_patient(patient)
     pred = int(knn_model.predict(x_scaled)[0])
     proba = knn_model.predict_proba(x_scaled)[0]

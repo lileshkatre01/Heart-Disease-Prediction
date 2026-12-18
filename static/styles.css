@@ -393,6 +393,16 @@ body {
   margin-bottom: 16px;
 }
 
+.error-box {
+  padding: 10px 12px;
+  background: var(--risk-bg);
+  border: 1px solid var(--risk-border);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--risk-text);
+  margin-bottom: 14px;
+}
+
 .summary-list {
   border-top: 1px solid var(--border);
   padding-top: 16px;

@@ -1,5 +1,6 @@
 const form = document.getElementById("predictForm");
 const resetBtn = document.getElementById("resetBtn");
+const errorEl = document.getElementById("formError");
 
 // Tab switching
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -10,6 +11,16 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
   });
 });
+
+function showError(message) {
+  errorEl.textContent = message;
+  errorEl.style.display = "block";
+}
+
+function clearError() {
+  errorEl.textContent = "";
+  errorEl.style.display = "none";
+}
 
 function getFormPayload() {
   return {
@@ -29,7 +40,14 @@ function getFormPayload() {
 
 async function runPrediction(e) {
   if (e) e.preventDefault();
+  clearError();
+
   const payload = getFormPayload();
+  if ([payload.Age, payload.RestingBP, payload.Cholesterol, payload.MaxHR, payload.Oldpeak].some(Number.isNaN)) {
+    showError("Please enter valid numeric values for all clinical measurements.");
+    return;
+  }
+
   const btn = document.getElementById("submitBtn");
   btn.textContent = "Predicting...";
   btn.disabled = true;
@@ -40,11 +58,22 @@ async function runPrediction(e) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error("Prediction request failed");
+
+    if (!res.ok) {
+      let detail = "Please verify your input values and try again.";
+      try {
+        const errBody = await res.json();
+        if (Array.isArray(errBody.detail) && errBody.detail[0]?.msg) {
+          detail = errBody.detail[0].msg;
+        }
+      } catch (_) {}
+      throw new Error(detail);
+    }
+
     const data = await res.json();
     renderResult(data, payload);
   } catch (err) {
-    alert("Could not get prediction from server. Please check input values.");
+    showError(err.message || "Could not get prediction from the server.");
     console.error(err);
   } finally {
     btn.textContent = "Predict Heart Disease";
@@ -108,44 +137,50 @@ form.addEventListener("submit", runPrediction);
 
 resetBtn.addEventListener("click", () => {
   form.reset();
+  clearError();
   document.getElementById("resultEmpty").style.display = "block";
   document.getElementById("resultBody").style.display = "none";
 });
 
 async function loadNotebookSummary() {
-  const res = await fetch("/api/metadata");
-  const data = await res.json();
-  const s = data.dataset_summary;
+  try {
+    const res = await fetch("/api/metadata");
+    if (!res.ok) return;
+    const data = await res.json();
+    const s = data.dataset_summary;
 
-  document.getElementById("statsRow").innerHTML = [
-    ["Dataset Rows", s.rows],
-    ["Original Columns", s.original_columns],
-    ["Encoded Features", s.encoded_features],
-    ["Zero Cholesterol Fixed", s.zero_cholesterol_imputed],
-    ["KNN Accuracy", "86.41%"],
-  ]
-    .map(
-      ([label, val]) => `
-    <div class="stat-card">
-      <span>${label}</span>
-      <strong>${val}</strong>
-    </div>`
-    )
-    .join("");
+    document.getElementById("statsRow").innerHTML = [
+      ["Dataset Rows", s.rows],
+      ["Original Columns", s.original_columns],
+      ["Encoded Features", s.encoded_features],
+      ["Zero Cholesterol Fixed", s.zero_cholesterol_imputed],
+      ["KNN Accuracy", "86.41%"],
+    ]
+      .map(
+        ([label, val]) => `
+      <div class="stat-card">
+        <span>${label}</span>
+        <strong>${val}</strong>
+      </div>`
+      )
+      .join("");
 
-  document.getElementById("benchBody").innerHTML = data.benchmarks
-    .map(
-      (b) => `
-    <tr class="${b.selected ? "selected-row" : ""}">
-      <td>
-        ${b.model}
-        ${b.selected ? '<span class="badge-selected">Used in App</span>' : ""}
-      </td>
-      <td>${(b.accuracy * 100).toFixed(2)}%</td>
-      <td>${(b.f1_score * 100).toFixed(2)}%</td>
-    </tr>`
-    )
-    .join("");
+    document.getElementById("benchBody").innerHTML = data.benchmarks
+      .map(
+        (b) => `
+      <tr class="${b.selected ? "selected-row" : ""}">
+        <td>
+          ${b.model}
+          ${b.selected ? '<span class="badge-selected">Used in App</span>' : ""}
+        </td>
+        <td>${(b.accuracy * 100).toFixed(2)}%</td>
+        <td>${(b.f1_score * 100).toFixed(2)}%</td>
+      </tr>`
+      )
+      .join("");
+  } catch (err) {
+    console.error("Failed to load model insights:", err);
+  }
 }
 
 loadNotebookSummary();
